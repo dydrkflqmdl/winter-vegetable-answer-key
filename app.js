@@ -4,7 +4,6 @@ const MID_BASE = 'https://dydrkflqmdl.github.io/winter-vegetable-photos';
 const MID_WAIT = 4000; // 중간본·다음 장 미리 받기가 이보다 늦으면 원본을 함께 받는다
 const $ = id => document.getElementById(id);
 const label = v => v || '판정 없음';
-const name = p => `${p.ri} ${p.jibun}`;
 const kind = d => d.startsWith('2026-11') ? '일반 촬영' : '추가 촬영';
 let parcels = [], current, index = 0, tab = '양파';
 
@@ -27,14 +26,14 @@ function card(p) {
     const list = p.photos.filter(photo => kind(photo.d) === k);
     if (!list.length) return el('span', { className: 'none' }, `${k} 없음`);
     const button = el('button', { type: 'button', className: 'shot' },
-      el('img', { src: `thumbs/${p.id}/${list[0].f}.webp`, alt: `${name(p)} ${k} 사진`, loading: 'lazy', width: 320, height: 240 }),
+      el('img', { src: `thumbs/${p.id}/${list[0].f}.webp`, alt: `${p.id} ${k} 사진`, loading: 'lazy', width: 320, height: 240 }),
       el('span', {}, list.length > 1 ? `${k} 외 ${list.length - 1}장` : k));
     // Safari 는 누른 단추에 초점을 주지 않아, 닫은 뒤 돌아올 자리를 직접 잡는다
     button.addEventListener('click', () => { button.focus({ preventScroll: true }); open(p, p.photos.indexOf(list[0])); });
     return button;
   });
   p.node = el('li', { className: 'card' },
-    el('b', {}, name(p)),
+    el('b', {}, p.id),
     el('div', { className: 'shots' }, ...(p.photos.length ? shots : [el('span', { className: 'none all' }, '공개 사진 없음')])));
   return p.node;
 }
@@ -43,7 +42,7 @@ function filter() {
   const ri = $('ri').value, q = $('q').value.trim();
   let count = 0;
   for (const p of parcels) {
-    const hit = p.field === tab && (ri === '*' || p.ri === ri) && (p.jibun.includes(q) || p.id.includes(q));
+    const hit = p.field === tab && (ri === '*' || p.ri === ri) && p.id.includes(q);
     p.node.hidden = !hit;
     if (hit) count++;
   }
@@ -74,7 +73,7 @@ $('tabs').addEventListener('keydown', e => {
 function open(p, i) {
   current = p;
   index = i;
-  $('v-title').textContent = name(p);
+  $('v-title').textContent = p.id;
   badge($('v-field'), p.field);
   $('viewer').showModal();
   show();
@@ -213,7 +212,7 @@ function show() {
   drop();
   width = 0;
   aspect = 4 / 3;
-  const alt = `${name(current)} ${kind(photo.d)} 사진 ${index + 1}/${n}`;
+  const alt = `${current.id} ${kind(photo.d)} 사진 ${index + 1}/${n}`;
   const img = preview = el('img', { alt, draggable: false });
   img.onload = () => {
     if (loaded || midShown) return;

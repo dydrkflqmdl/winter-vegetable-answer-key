@@ -172,7 +172,7 @@ def make_parcels(rows, items, excluded):
             continue
         by.setdefault(it["pid"], []).append({"f": f"{it['seq']:03d}", "d": it["date"], "r": it["r"]})
     return [{
-        "id": r["팜맵ID"].strip(), "ri": r["리"], "jibun": r["지번"],
+        "id": r["팜맵ID"].strip(), "ri": r["리"],
         "field": r["현장판정"], "photos": by.get(r["팜맵ID"].strip(), []),
     } for r in rows if r["현장판정"] in KEEP_FIELDS]
 
