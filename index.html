@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>월동채소 정답지</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>월동채소 정답지</h1>
+  <p>고흥 금산 · 자료 기준일 2026-12-22</p>
+</header>
+<main>
+  <form id="filters" role="search">
+    <label>리 <select id="ri"><option value="*">전체</option></select></label>
+    <label>현장판정 <select id="field"><option value="*">전체</option></select></label>
+    <label class="search">지번 / 팜맵ID <input id="q" type="search" autocomplete="off"></label>
+  </form>
+  <p id="status" role="status">불러오는 중…</p>
+  <ul id="list"></ul>
+</main>
+
+<dialog id="viewer" aria-labelledby="v-title">
+  <div class="v-head">
+    <div>
+      <h2 id="v-title"></h2>
+      <p>현장판정 <strong id="v-field" class="badge"></strong> <span class="drone">드론최종: <span id="v-drone"></span></span></p>
+    </div>
+    <button type="button" id="close" autofocus>닫기</button>
+  </div>
+  <figure id="stage">
+    <img id="v-img" alt="">
+    <p id="v-empty" hidden>공개 사진 없음</p>
+  </figure>
+  <div class="v-nav">
+    <button type="button" id="prev">← 이전</button>
+    <p aria-live="polite"><span id="v-date"></span> <span id="v-pos"></span></p>
+    <button type="button" id="next">다음 →</button>
+  </div>
+</dialog>
+</body>
+</html>
