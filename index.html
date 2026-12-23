@@ -14,15 +14,17 @@
   <p>고흥 금산 · 자료 기준일 2026-12-22</p>
 </header>
 <main>
-  <div id="tabs" role="tablist" aria-label="현장판정">
-    <button type="button" role="tab" id="tab-onion" data-field="양파" aria-controls="panel" aria-selected="true">양파</button>
-    <button type="button" role="tab" id="tab-garlic" data-field="마늘" aria-controls="panel" aria-selected="false" tabindex="-1">마늘</button>
+  <div id="bar">
+    <div id="tabs" role="tablist" aria-label="현장판정">
+      <button type="button" role="tab" id="tab-onion" data-field="양파" aria-controls="panel" aria-selected="true">양파</button>
+      <button type="button" role="tab" id="tab-garlic" data-field="마늘" aria-controls="panel" aria-selected="false" tabindex="-1">마늘</button>
+    </div>
+    <form id="filters" role="search">
+      <label class="ri"><span class="sr">리</span> <select id="ri"><option value="*">리 전체</option></select></label>
+      <label class="search"><span class="sr">지번 / 팜맵ID</span> <input id="q" type="search" autocomplete="off" placeholder="지번 / 팜맵ID"></label>
+    </form>
+    <p id="status" role="status">불러오는 중…</p>
   </div>
-  <form id="filters" role="search">
-    <label>리 <select id="ri"><option value="*">전체</option></select></label>
-    <label class="search">지번 / 팜맵ID <input id="q" type="search" autocomplete="off"></label>
-  </form>
-  <p id="status" role="status">불러오는 중…</p>
   <div id="panel" role="tabpanel" aria-labelledby="tab-onion">
     <ul id="list"></ul>
   </div>
@@ -30,9 +32,17 @@
 
 <dialog id="viewer" aria-labelledby="v-title">
   <div class="v-head">
-    <div>
+    <div class="v-info">
       <h2 id="v-title"></h2>
-      <p>현장판정 <strong id="v-field" class="badge"></strong></p>
+      <span aria-hidden="true">·</span>
+      <strong id="v-field" class="badge" title="현장판정"></strong>
+      <span aria-hidden="true">·</span>
+      <span id="v-date"></span>
+    </div>
+    <div class="v-nav">
+      <button type="button" id="prev" aria-label="이전 사진">←</button>
+      <p id="v-pos" aria-live="polite"></p>
+      <button type="button" id="next" aria-label="다음 사진">→</button>
     </div>
     <button type="button" id="close" autofocus>닫기</button>
   </div>
@@ -44,13 +54,6 @@
     <button type="button" id="zoom-out" aria-label="축소">−</button>
     <output id="v-scale" aria-label="현재 배율"></output>
     <button type="button" id="zoom-in" aria-label="확대">+</button>
-    <button type="button" id="fit">맞춤</button>
-    <button type="button" id="full">100%</button>
-  </div>
-  <div class="v-nav">
-    <button type="button" id="prev">← 이전</button>
-    <p aria-live="polite"><span id="v-date"></span> <span id="v-pos"></span></p>
-    <button type="button" id="next">다음 →</button>
   </div>
 </dialog>
 </body>

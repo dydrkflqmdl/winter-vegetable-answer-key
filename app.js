@@ -21,35 +21,31 @@ function badge(node, value) {
 function card(p) {
   // 일반 → 추가 순. 종류마다 첫 장만 보여 준다
   p.photos.sort((a, b) => a.d.slice(0, 7).localeCompare(b.d.slice(0, 7)));
-  const shots = ['일반 촬영', '추가 촬영'].flatMap(k => {
+  const shots = ['일반 촬영', '추가 촬영'].map(k => {
     const list = p.photos.filter(photo => kind(photo.d) === k);
-    if (!list.length) return [];
+    if (!list.length) return el('span', { className: 'none' }, `${k} 없음`);
     const button = el('button', { type: 'button', className: 'shot' },
       el('img', { src: `thumbs/${p.id}/${list[0].f}.webp`, alt: `${name(p)} ${k} 사진`, loading: 'lazy', width: 320, height: 240 }),
-      el('span', {}, k, list.length > 1 ? el('span', { className: 'meta' }, ` 외 ${list.length - 1}장`) : ''));
-    button.addEventListener('click', () => open(p, p.photos.indexOf(list[0])));
-    return [button];
+      el('span', {}, list.length > 1 ? `${k} 외 ${list.length - 1}장` : k));
+    // Safari 는 누른 단추에 초점을 주지 않아, 닫은 뒤 돌아올 자리를 직접 잡는다
+    button.addEventListener('click', () => { button.focus({ preventScroll: true }); open(p, p.photos.indexOf(list[0])); });
+    return button;
   });
   p.node = el('li', { className: 'card' },
-    el('div', { className: 'shots' }, ...(shots.length ? shots : [el('span', { className: 'none' }, '공개 사진 없음')])),
-    el('div', { className: 'body' },
-      el('b', {}, name(p)),
-      el('span', { className: 'meta' }, `사진 ${p.photos.length}장`),
-      badge(el('strong', { className: 'badge' }), p.field)));
+    el('b', {}, name(p)),
+    el('div', { className: 'shots' }, ...(p.photos.length ? shots : [el('span', { className: 'none all' }, '공개 사진 없음')])));
   return p.node;
 }
 
 function filter() {
   const ri = $('ri').value, q = $('q').value.trim();
-  let count = 0, total = 0;
+  let count = 0;
   for (const p of parcels) {
-    const mine = p.field === tab;
-    const hit = mine && (ri === '*' || p.ri === ri) && (p.jibun.includes(q) || p.id.includes(q));
+    const hit = p.field === tab && (ri === '*' || p.ri === ri) && (p.jibun.includes(q) || p.id.includes(q));
     p.node.hidden = !hit;
-    if (mine) total++;
     if (hit) count++;
   }
-  $('status').textContent = `결과 ${count}건 / 전체 ${total}건`;
+  $('status').textContent = `결과 ${count}건`;
 }
 
 const tabs = [...$('tabs').children];
@@ -107,7 +103,6 @@ function render() {
     img.style.top = `${ty}px`;
   }
   $('v-scale').textContent = loaded ? `${Math.round(w / native * 100)}%` : '–%';
-  $('full').disabled = !loaded;
   stage.classList.toggle('zoomed', zoomed());
 }
 
@@ -202,8 +197,6 @@ $('close').addEventListener('click', () => $('viewer').close());
 $('viewer').addEventListener('close', drop);
 $('zoom-in').addEventListener('click', () => zoomBy(1.5));
 $('zoom-out').addEventListener('click', () => zoomBy(1 / 1.5));
-$('fit').addEventListener('click', zoomFit);
-$('full').addEventListener('click', () => zoomFull());
 new ResizeObserver(() => { if (preview) render(); }).observe(stage);
 
 document.addEventListener('keydown', e => {
