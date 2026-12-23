@@ -1,5 +1,7 @@
 'use strict';
 const PHOTO_BASE = 'https://github.com/dydrkflqmdl/winter-vegetable-answer-key/releases/download';
+const MID_BASE = 'https://dydrkflqmdl.github.io/winter-vegetable-photos';
+const MID_WAIT = 4000; // 중간본·다음 장 미리 받기가 이보다 늦으면 원본을 함께 받는다
 const $ = id => document.getElementById(id);
 const label = v => v || '판정 없음';
 const name = p => `${p.ri} ${p.jibun}`;
@@ -80,12 +82,13 @@ function open(p, i) {
 
 // 뷰어: width 0 은 '맞춤'. 흐려지지 않게 transform 없이 img 의 실제 크기와 위치(left/top)를 바꾼다.
 const stage = $('stage');
-let preview, original, loaded = false, width = 0, x = 0, y = 0, aspect = 4 / 3;
+let preview, original, source, timer, loaded = false, failed = false, midShown = false, width = 0, x = 0, y = 0, aspect = 4 / 3;
 
 function geometry() {
   const r = stage.getBoundingClientRect(), dpr = window.devicePixelRatio;
   const fit = Math.min(r.width, r.height * aspect);
-  const native = (loaded ? original.naturalWidth : 8192) / dpr; // 원본 1px = 화면 1px 인 CSS 폭
+  // 원본 1px = 화면 1px 인 CSS 폭. 오기 전에는 가장 작은 원본(4000px)으로 봐야 도착할 때 줄어들지 않는다
+  const native = (loaded ? original.naturalWidth : 4000) / dpr;
   return { r, dpr, fit, native, w: width || fit };
 }
 
@@ -104,6 +107,14 @@ function render() {
   }
   $('v-scale').textContent = loaded ? `${Math.round(w / native * 100)}%` : '–%';
   stage.classList.toggle('zoomed', zoomed());
+  notes();
+}
+
+// 중간본이 맞춤 상태로 잘 보이면 원본 소식은 확대할 때만 알린다
+function notes() {
+  const quiet = midShown && !zoomed();
+  $('v-load').hidden = !original || loaded || failed || quiet;
+  $('v-error').hidden = !failed || quiet;
 }
 
 function zoomed() {
@@ -121,46 +132,82 @@ function zoomTo(target, cx, cy) {
   y = py - (py - y) * next / w;
   width = Math.abs(next - fit) < .5 ? 0 : next;
   render();
+  if (zoomed()) wantOriginal();
 }
 const zoomBy = (factor, cx, cy) => zoomTo(geometry().w * factor, cx, cy);
-const zoomFull = (cx, cy) => { if (loaded) zoomTo(geometry().native, cx, cy); };
+// 원본이 오기 전에는 100% 폭을 몰라 맞춤의 3배로 둔다
+const zoomFull = (cx, cy) => zoomTo(loaded ? geometry().native : geometry().fit * 3, cx, cy);
 const zoomFit = () => { width = 0; render(); };
 function pan(dx, dy) { x += dx; y += dy; render(); }
 
+// 받은(받는 중인) 중간본. 미리 받은 장은 넘어갔을 때 같은 객체를 다시 쓴다
+const mids = new Map();
+
+function fetchMid(url) {
+  let mid = mids.get(url);
+  if (mid) return mid;
+  const img = el('img', { draggable: false });
+  mid = { img, done: false };
+  mid.ready = new Promise(resolve => {
+    img.onload = () => { mid.done = true; img.decode().catch(() => {}).then(() => resolve(true)); };
+    img.onerror = () => { mids.delete(url); resolve(false); };
+  });
+  img.src = url;
+  mids.set(url, mid);
+  if (mids.size > 10) mids.delete(mids.keys().next().value);
+  return mid;
+}
+
+// keep 에 없는, 아직 받는 중인 중간본은 취소한다
+function cancelMids(...keep) {
+  for (const [url, mid] of mids) {
+    if (mid.done || keep.includes(url)) continue;
+    mid.img.onload = mid.img.onerror = null;
+    mid.img.removeAttribute('src');
+    mids.delete(url);
+  }
+}
+
 // 지난 사진의 늦은 load/error 를 끊고 내려받기를 취소한다
 function drop() {
+  clearTimeout(timer);
   for (const img of [preview, original]) {
     if (!img) continue;
     img.onload = img.onerror = null;
     img.removeAttribute('src');
-    img.remove();
   }
-  preview = original = null;
-  loaded = false;
+  for (const img of stage.querySelectorAll('img')) img.remove(); // 중간본은 src 를 남겨 다시 쓴다
+  preview = original = source = null;
+  loaded = failed = midShown = false;
   $('v-load').hidden = $('v-error').hidden = true;
 }
 
-function loadOriginal(url, alt) {
-  const img = el('img', { alt, draggable: false });
+function loadOriginal() {
+  clearTimeout(timer);
+  const img = el('img', { alt: source.alt, draggable: false });
   original = img;
-  $('v-load').hidden = false;
-  $('v-error').hidden = true;
+  failed = false;
+  notes();
   img.onload = () => img.decode().catch(() => {}).then(() => {
     if (img !== original) return;
     loaded = true;
     aspect = img.naturalWidth / img.naturalHeight;
-    preview.remove();
+    stage.querySelector('img')?.remove();
     stage.prepend(img);
-    $('v-load').hidden = true;
-    if (width) zoomTo(width); else render(); // 미리보기에서 확대한 위치는 유지, 한도만 다시 적용
+    if (width) zoomTo(width); else render(); // 확대한 위치는 유지, 한도만 다시 적용
   });
   img.onerror = () => {
-    $('v-load').hidden = true;
-    $('v-error').hidden = false;
+    failed = true;
+    notes();
   };
-  img.src = url;
+  img.src = source.url;
 }
 
+function wantOriginal() {
+  if (source && !original) loadOriginal();
+}
+
+// 순서: 지금 중간본 → 다음 중간본 1장 → 지금 원본. 늦거나 확대하면 원본을 바로 받는다
 function show() {
   const n = current.photos.length, photo = current.photos[index];
   drop();
@@ -169,15 +216,31 @@ function show() {
   const alt = `${name(current)} ${kind(photo.d)} 사진 ${index + 1}/${n}`;
   const img = preview = el('img', { alt, draggable: false });
   img.onload = () => {
-    if (loaded) return;
+    if (loaded || midShown) return;
     aspect = img.naturalWidth / img.naturalHeight;
     render();
   };
   img.src = `thumbs/${current.id}/${photo.f}.webp`;
   stage.prepend(img);
-  const url = `${PHOTO_BASE}/photos-${photo.r}/${current.id}_${photo.f}.jpg`;
-  loadOriginal(url, alt);
-  $('retry').onclick = () => { stage.focus(); loadOriginal(url, alt); };
+  source = { url: `${PHOTO_BASE}/photos-${photo.r}/${current.id}_${photo.f}.jpg`, alt };
+  const midUrl = f => `${MID_BASE}/${current.id}/${f}.webp`;
+  const url = midUrl(photo.f), next = n > 1 ? midUrl(current.photos[(index + 1) % n].f) : null;
+  cancelMids(url, next);
+  timer = setTimeout(wantOriginal, MID_WAIT);
+  const mid = fetchMid(url);
+  mid.ready.then(async ok => {
+    if (preview !== img) return;
+    if (ok && !loaded) {
+      midShown = true;
+      mid.img.alt = alt;
+      aspect = mid.img.naturalWidth / mid.img.naturalHeight;
+      img.remove();
+      stage.prepend(mid.img);
+      render();
+    }
+    if (ok && next && !original) await fetchMid(next).ready;
+    if (preview === img) wantOriginal();
+  });
   $('v-date').textContent = `${kind(photo.d)} · 촬영일 ${photo.d}`;
   $('v-pos').textContent = `${index + 1}/${n}`;
   $('prev').disabled = $('next').disabled = n < 2;
@@ -194,7 +257,8 @@ function step(d) {
 $('prev').addEventListener('click', () => step(-1));
 $('next').addEventListener('click', () => step(1));
 $('close').addEventListener('click', () => $('viewer').close());
-$('viewer').addEventListener('close', drop);
+$('viewer').addEventListener('close', () => { drop(); cancelMids(); });
+$('retry').addEventListener('click', () => { stage.focus(); loadOriginal(); });
 $('zoom-in').addEventListener('click', () => zoomBy(1.5));
 $('zoom-out').addEventListener('click', () => zoomBy(1 / 1.5));
 new ResizeObserver(() => { if (preview) render(); }).observe(stage);
@@ -251,8 +315,7 @@ function release(e) {
   } else if (lastTap && e.timeStamp - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
     lastTap = null;
     if (zoomed()) zoomFit();
-    else if (loaded) zoomFull(e.clientX, e.clientY);
-    else zoomBy(3, e.clientX, e.clientY);
+    else zoomFull(e.clientX, e.clientY);
   } else lastTap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
 }
 stage.addEventListener('pointerup', release);
